@@ -7,7 +7,7 @@ This document combines the available conversation history with the checked-in im
 ## Read this first
 
 - Project: **bench**, formerly **cppbench**, a Linux CLI for benchmarking native executables and Python scripts.
-- Checkout: `/home/ddogflyer/Projects/general-coding/testing`, inside the larger `general-coding` Git repository (previously `/home/arch/Projects/Learning-Repo/testing`).
+- Checkout: `/home/ddogflyer/Projects/bench`, its own Git repository (`github.com/SigmaCoder12205/bench`). Until 2026-11-29 it lived at `testing/` inside the `general-coding` (Learning-Repo) repository; its history was split out with `git subtree split`.
 - Current package version: **0.15.0** (history items 16 and 17). Installation was not rerun for 0.14 or 0.15. The engine remains **Rust + C**; Python is a supported workload, not a replacement implementation.
 - Main command: `bench ./program` or `bench script.py`. Default report is simple; `--intermediate` and `--advanced` add detail.
 - Installation: `~/.local/bin/bench`; `~/.local/bin/cppbench` is a compatibility symlink to `bench`.
@@ -201,10 +201,17 @@ The user chose to make bench installable as step 1 of turning it into an app (2 
 
 - `make dist` builds a prefix-shaped tar.gz with a `.sha256` file. `make install-files` copies a built binary plus headers, guides and the new `LICENSE` (MIT, as `Cargo.toml` already declared). `install`, `dist` and the PKGBUILD all reuse it.
 - `build.rs` links the embedded helper with `-static` on musl targets.
-- Repository-root workflows (the parent repo, not `testing/`): `.github/workflows/bench-ci.yml` runs `make verify` plus a static musl archive smoke test. `bench-release.yml` runs on a `bench-vX.Y.Z` tag: it checks the tag against `Cargo.toml`, verifies, builds, smoke-tests (`packaging/smoke-test.sh`) and runs `gh release create`.
+- Workflows: `.github/workflows/bench-ci.yml` runs `make verify` plus a static musl archive smoke test. `bench-release.yml` runs on a `bench-vX.Y.Z` tag: it checks the tag against `Cargo.toml`, verifies, builds, smoke-tests (`packaging/smoke-test.sh`) and runs `gh release create`.
 - AUR: `packaging/aur/bench-git` was verified with `makepkg -d` against a scratch clone: tests pass in `check()` and the package contents are correct. `packaging/aur/bench-bin` needs `updpkgsums` after the first release exists. No email is in the maintainer lines; the user decides whether to publish one.
 - Merged to `main` (with a fix CI found: the `--gpu` supervisor lost target stdin under dash). AUR registration was paused on 2026-11-28, so the README and release notes point to `makepkg -si` until the packages are published.
 - Not done without the user: pushing the release tag (the permission classifier blocks it for Claude), AUR account/SSH publishing, and a local musl build (needs `sudo pacman -S musl`; Docker is installed but not usable without permissions).
+
+### 19. Own repository, 2026-11-29
+
+The user asked to move the project out of `general-coding/testing` into its own repository at `/home/ddogflyer/Projects/bench`, keeping its history.
+- History came from `git subtree split --prefix=testing` on `general-coding` `main` (17 commits). The other `general-coding` branches were already merged into `main`, so none were carried over. Tag `bench-v0.15.0` was recreated on the split commit.
+- The CI and release workflows moved from the parent repository's `.github/` into this one, without `working-directory: testing` or `testing/**` path filters.
+- AUR `url`/`source`, the README install steps, `packaging/README.md`, `AGENTS.md`, `CLAUDE.md` and this file now point at `github.com/SigmaCoder12205/bench`. `bench-git` builds from the repository root.
 
 ## Current command and report contract
 
@@ -351,7 +358,7 @@ Build: Linux, Rust **1.89+**, Cargo, C compiler/linker. Tests also require g++, 
 Optional diagnostics use `perf`, `intel_gpu_top`, `heaptrack`, `heaptrack_print`, `valgrind`, and `strace`. Availability and counter permissions are separate. The user previously installed tools and changed Intel monitoring capability, but this is not a current permission guarantee. Accounts need Docker + Compose and a browser; `xdg-open` is optional convenience. Do not require accounts or optional profilers for ordinary benchmarks/tests.
 
 ```bash
-cd /home/ddogflyer/Projects/general-coding/testing
+cd /home/ddogflyer/Projects/bench
 git status --short
 make fmt
 make verify

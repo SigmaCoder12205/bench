@@ -2,7 +2,7 @@ pkgbase = bench-git
 	pkgdesc = Benchmark native executables and Python scripts with isolated C process measurement
 	pkgver = 0.15.0.r0.g0000000
 	pkgrel = 1
-	url = https://github.com/SigmaCoder12205/Learning-Repo/tree/main/testing
+	url = https://github.com/SigmaCoder12205/bench
 	arch = x86_64
 	arch = aarch64
 	license = MIT
@@ -27,7 +27,7 @@ pkgbase = bench-git
 	conflicts = bench
 	conflicts = bench-bin
 	options = !lto
-	source = bench::git+https://github.com/SigmaCoder12205/Learning-Repo.git#branch=main
+	source = bench::git+https://github.com/SigmaCoder12205/bench.git#branch=main
 	sha256sums = SKIP
 
 pkgname = bench-git

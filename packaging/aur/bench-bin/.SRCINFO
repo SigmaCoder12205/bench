@@ -2,7 +2,7 @@ pkgbase = bench-bin
 	pkgdesc = Benchmark native executables and Python scripts with isolated C process measurement (static binary)
 	pkgver = 0.15.0
 	pkgrel = 1
-	url = https://github.com/SigmaCoder12205/Learning-Repo/tree/main/testing
+	url = https://github.com/SigmaCoder12205/bench
 	arch = x86_64
 	license = MIT
 	optdepends = python: benchmark Python scripts
@@ -21,7 +21,7 @@ pkgbase = bench-bin
 	conflicts = bench-git
 	options = !strip
 	options = !debug
-	source = https://github.com/SigmaCoder12205/Learning-Repo/releases/download/bench-v0.15.0/bench-0.15.0-x86_64-unknown-linux-musl.tar.gz
+	source = https://github.com/SigmaCoder12205/bench/releases/download/bench-v0.15.0/bench-0.15.0-x86_64-unknown-linux-musl.tar.gz
 	sha256sums = 5fea42c50f5106ef61e434a9858621d8a3831781cba7632b59eb73bdf90ca06d
 
 pkgname = bench-bin

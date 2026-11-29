@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **bench** (formerly `cppbench`) is a Linux-only CLI for benchmarking native executables and Python scripts. The engine is **Rust + a small C measurement layer**; the user explicitly wants it to stay that way. Python is a supported workload, not a replacement implementation.
 
-This directory lives inside a larger parent Git repository (the repo root is `..`). Other directories there (`projects/`, `code/`, etc.) contain unrelated user work. Leave them alone, and don't commit unless asked.
+This is its own Git repository (`github.com/SigmaCoder12205/bench`). It was split out of the user's `general-coding` (Learning-Repo) repository on 2026-11-29, where it lived at `testing/`. Don't commit unless asked.
 
 ## Continuity docs (read before substantial work)
 

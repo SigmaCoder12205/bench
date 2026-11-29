@@ -6,8 +6,8 @@
 | `smoke-test.sh ARCHIVE` | Extracts an archive, checks that a musl build is static, and runs real benchmarks with it |
 | `aur/bench-git/` | AUR package that builds `main` from source and runs the test suite in `check()` |
 | `aur/bench-bin/` | AUR package that installs the static binary from a GitHub release |
-| `../../.github/workflows/bench-ci.yml` | `make verify` and a static musl build, on pushes to `main` and pull requests touching `testing/` |
-| `../../.github/workflows/bench-release.yml` | On a `bench-vX.Y.Z` tag: verifies, builds the static archive, smoke-tests it, and publishes a GitHub release |
+| `../.github/workflows/bench-ci.yml` | `make verify` and a static musl build, on pushes to `main` and on pull requests |
+| `../.github/workflows/bench-release.yml` | On a `bench-vX.Y.Z` tag: verifies, builds the static archive, smoke-tests it, and publishes a GitHub release |
 
 ## Making a release
 
