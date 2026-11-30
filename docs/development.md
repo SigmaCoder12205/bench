@@ -56,7 +56,8 @@ Local Python environments named `.venv/`, bytecode files, and `__pycache__/` dir
 | `src/accounts/{mod,browser,provider,store}.rs` | OAuth CLI commands, PKCE callback, Keycloak requests, and private refresh-token cache |
 | `src/suite.rs` | Suite parsing, preflight, sequential execution, and suite exports |
 | `src/comparison.rs` | Compatibility checks, regression thresholds (including directed `validator.` metrics), per-metric rank tests, `bench compare`, and experiment exit codes |
-| `src/report.rs`, `src/html.rs` | Text/CSV/JSON presentation and standalone HTML |
+| `src/report.rs`, `src/html.rs` | Text/CSV/JSON presentation, the Markdown comparison table, and standalone HTML |
+| `action.yml`, `action/pr-check.sh` | GitHub Action for pull-request regression checks: install bench, benchmark base and current commits in one checkout, compare, comment (tested by `tests/action.rs`) |
 | `src/diagnostics/mod.rs` | Select and sequence optional diagnostic replays |
 | `src/diagnostics/support.rs` | Tool discovery, bounded artifact reads, shared invocation/error handling |
 | `src/diagnostics/{perf,gpu,heaptrack,valgrind}.rs` | Each tool's command, parser, and colocated parser tests |

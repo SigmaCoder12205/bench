@@ -1,0 +1,136 @@
+name: bench regression check
+description: Benchmark a pull request against its base commit with bench and report regressions.
+author: SigmaCoder12205
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  args:
+    description: >
+      bench arguments for the target, with shell quoting, e.g. `./build/app --runs 20 -- --size 1000`
+      or `--suite bench/suite.json`. Do not pass --format, --output, --compare or --save-baseline.
+    required: true
+  build:
+    description: Shell command that builds the target. It runs for the base commit and then the current commit.
+    default: ""
+  regression:
+    description: Hard gates, `METRIC=PERCENT` separated by spaces or newlines (e.g. `wall=10 rss=5`). Exceeding one fails the step.
+    default: ""
+  warn-regression:
+    description: Advisory thresholds in the same form. They are shown in the summary but do not fail the step.
+    default: ""
+  base:
+    description: Commit to compare against. Defaults to the pull request base, or the previous commit of a push.
+    default: ""
+  allow-mismatch:
+    description: Compare even when the workload or host differs between the two reports.
+    default: "false"
+  working-directory:
+    description: Directory inside the checkout where the build and benchmark run.
+    default: "."
+  name:
+    description: Label for the summary heading and the pull request comment. Use different names for several checks in one workflow.
+    default: bench
+  comment:
+    description: >
+      Post or update one pull request comment with the summary. Needs `pull-requests: write`; skipped with a warning when the token cannot comment.
+    default: "true"
+  version:
+    description: >
+      bench release to download (e.g. `0.16.0`; Linux x86_64 only). Empty builds bench from the action's
+      own source with cargo, which takes a few minutes.
+    default: ""
+  github-token:
+    description: Token for fetching the base commit and commenting.
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: "ok, regression, incompatible, failed, or no-baseline (the base commit could not be built or measured)"
+    value: ${{ steps.check.outputs.status }}
+  exit-code:
+    description: The `bench compare` exit code (0, 1, 2 or 3)
+    value: ${{ steps.check.outputs.exit-code }}
+  summary:
+    description: Path of the Markdown summary
+    value: ${{ steps.check.outputs.summary }}
+  baseline-report:
+    description: Path of the base commit's JSON report
+    value: ${{ steps.check.outputs.baseline-report }}
+  current-report:
+    description: Path of the current commit's JSON report
+    value: ${{ steps.check.outputs.current-report }}
+
+runs:
+  using: composite
+  steps:
+    # The action may live in the checkout itself (`uses: ./`), which the check switches between
+    # commits, so the script and the bench binary are copied out first.
+    - name: Install bench
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        ACTION_PATH: ${{ github.action_path }}
+        ACTION_REPOSITORY: ${{ github.action_repository }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/bench-action"
+        mkdir -p "$dir/bin"
+        cp "$ACTION_PATH/action/pr-check.sh" "$dir/pr-check.sh"
+        if [ -z "$VERSION" ]; then
+          echo "::group::Build bench from $ACTION_PATH"
+          cargo build --release --locked --manifest-path "$ACTION_PATH/Cargo.toml" \
+            --target-dir "$RUNNER_TEMP/bench-action-target"
+          cp "$RUNNER_TEMP/bench-action-target/release/bench" "$dir/bin/bench"
+          echo "::endgroup::"
+        else
+          [ "$(uname -m)" = x86_64 ] || { echo "::error::release archives are x86_64 only; leave version empty to build from source"; exit 1; }
+          repo=${ACTION_REPOSITORY:-SigmaCoder12205/bench}
+          archive="bench-$VERSION-x86_64-unknown-linux-musl.tar.gz"
+          url="https://github.com/$repo/releases/download/bench-v$VERSION/$archive"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$archive" "$url"
+          curl -fsSL -o "$archive.sha256" "$url.sha256"
+          sha256sum -c "$archive.sha256"
+          tar -xzf "$archive" --strip-components=1 -C "$dir"
+        fi
+        "$dir/bin/bench" --version
+        echo "BENCH_ACTION_DIR=$dir" >> "$GITHUB_ENV"
+
+    - name: Benchmark base and current commits
+      id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BENCH_ARGS: ${{ inputs.args }}
+        BUILD: ${{ inputs.build }}
+        REGRESSION: ${{ inputs.regression }}
+        WARN_REGRESSION: ${{ inputs.warn-regression }}
+        ALLOW_MISMATCH: ${{ inputs.allow-mismatch }}
+        NAME: ${{ inputs.name }}
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha || github.event.before }}
+      run: |
+        BENCH="$BENCH_ACTION_DIR/bin/bench" OUT_DIR="$RUNNER_TEMP/bench-action/${NAME//[^A-Za-z0-9._-]/_}" \
+          bash "$BENCH_ACTION_DIR/pr-check.sh"
+
+    - name: Comment on the pull request
+      if: ${{ !cancelled() && inputs.comment == 'true' && github.event.pull_request.number && steps.check.outputs.summary }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        NAME: ${{ inputs.name }}
+        SUMMARY: ${{ steps.check.outputs.summary }}
+      run: |
+        set -uo pipefail
+        marker="<!-- bench-regression-check: ${NAME//[^A-Za-z0-9._ -]/_} -->"
+        body="$RUNNER_TEMP/bench-action/comment.md"
+        { echo "$marker"; cat "$SUMMARY"; } > "$body"
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+          --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -n 1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$body" >/dev/null
+        else
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$body" >/dev/null
+        fi || echo "::warning::could not comment on the pull request; it needs pull-requests: write (fork pull requests get a read-only token). The job summary has the results."

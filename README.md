@@ -2,6 +2,8 @@
 
 Continuing development in a new chat? Read the [project history and handoff](HANDOFF.md) and [development guide](docs/development.md).
 
+Version **0.16** adds a GitHub Action for pull-request regression checks. It benchmarks the base and the pull request commit in one job, then posts a summary table as a job summary and a pull-request comment. `bench compare --format markdown` renders the same table for other CI systems. See [pull-request regression checks](docs/ci.md).
+
 Version **0.15** adds a structured JSON validator protocol (named checks, partial-credit scores, metric directions), regression gates on validator metrics (`--regression validator.score=2`), a Mann-Whitney rank test on every comparison, `bench compare A.json B.json` for saved reports, Parquet export, and self-contained Jupyter notebooks (`bench analyze --notebook`). See [your own checks](docs/validators.md) and [data analysis](docs/analytics.md).
 
 Version **0.14** adds custom validators written in any language (`--validate`), with their own per-run metrics. It also adds `bench history export` (one CSV/JSONL row per run and metric) and `bench analyze`, which runs pandas/numpy statistics, bootstrap intervals, change verdicts and plots. Python is needed only for `bench analyze`. See [your own checks](docs/validators.md) and [data analysis](docs/analytics.md).

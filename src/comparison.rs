@@ -21,7 +21,8 @@ pub(crate) struct Options {
     /// Compare despite different workloads/hosts (differences remain visible)
     #[arg(long)]
     allow_mismatch: bool,
-    #[arg(long, default_value = "text", value_parser = ["text", "json"])]
+    /// markdown is a summary table for pull-request comments and CI job pages
+    #[arg(long, default_value = "text", value_parser = ["text", "json", "markdown"])]
     format: String,
 }
 
@@ -50,6 +51,11 @@ pub(crate) fn run(options: Options) -> Result<i32, String> {
             "status":current["comparison"]["status"],"exit_code":exit_code(&current),
             "comparison":current["comparison"],"cases":if current["cases"].is_array() {json!(per_case)} else {Value::Null}});
         println!("{}", serde_json::to_string_pretty(&out).unwrap());
+    } else if options.format == "markdown" {
+        print!(
+            "{}",
+            crate::report::render_comparison_markdown(&current, exit_code(&current))
+        );
     } else {
         println!(
             "bench compare | {} -> {}",

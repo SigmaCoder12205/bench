@@ -62,3 +62,14 @@ Updated 2026-11-28. The user asked for checks written in any language and for pa
 | Notebook export | Delivered in 0.15 | `analyze --notebook FILE.ipynb`: a self-contained nbformat 4 notebook with embedded data. Writing it needs no Python, and every cell was executed with nbclient during verification. |
 | Rank-based A/B test in Rust | Delivered in 0.15 | Mann-Whitney U, exact or normal with tie correction, on every comparison, plus `bench compare A.json B.json`. Checked against scipy. |
 | JSON validator protocol | Delivered in 0.15 | `{"bench_validator": 1, ...}` with an explicit verdict, partial-credit `score`, named checks with pass-rate summaries, and metric directions. The line protocol also gained `[higher\|lower]`. |
+
+## Making bench an app, 0.16
+
+Updated 2026-11-29. After packaging (0.15 releases and the AUR packages), the user chose these steps: a GitHub Action for pull-request regression checks, then a `bench serve` dashboard.
+
+| Idea | State | Scope |
+| --- | --- | --- |
+| Pull-request regression Action | Delivered in 0.16 | A composite `action.yml` benchmarks the base and current commits in one checkout, so the cwd and host checks pass. It compares the two reports with `bench compare --format markdown` and writes a job summary plus one updated pull-request comment. A base that cannot be built is a warning. See [pull-request regression checks](ci.md). |
+| Markdown comparisons | Delivered in 0.16 | `bench compare --format markdown`: a per-case table with thresholds, advisory warnings and rank tests. |
+| Interleaved base/current runs | Future candidate | The Action measures the base first. Alternating builds would reduce order effects but needs two build trees with the same cwd. |
+| `bench serve` dashboard | Next | A local page over history and pins. |
