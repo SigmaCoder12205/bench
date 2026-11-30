@@ -11,7 +11,7 @@ install: build
 
 # Copy an already built binary plus headers, docs and license; used by install, dist and PKGBUILD.
 BIN ?= target/release/bench
-DOCS := docs/profiles.md docs/accounts.md docs/memory.md docs/python.md docs/features.md docs/correctness.md docs/inputs.md docs/validators.md docs/analytics.md docs/roadmap.md
+DOCS := docs/profiles.md docs/accounts.md docs/memory.md docs/python.md docs/features.md docs/correctness.md docs/inputs.md docs/validators.md docs/analytics.md docs/ci.md docs/roadmap.md
 install-files:
 	install -Dm755 "$(BIN)" "$(DESTDIR)$(PREFIX)/bin/bench"
 	ln -sfn bench "$(DESTDIR)$(PREFIX)/bin/cppbench"

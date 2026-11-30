@@ -101,6 +101,38 @@ fn compare_saved_reports_with_validator_thresholds_and_rank_tests() {
     assert!(text.contains("rank test p="), "{text}");
     assert!(text.contains("(significant); REGRESSION"), "{text}");
 
+    let markdown = bench(&[
+        "compare",
+        &before,
+        &after,
+        "--format",
+        "markdown",
+        "--regression",
+        "wall=50",
+        "--warn-regression",
+        "validator.quality=10",
+    ]);
+    assert_eq!(markdown.status.code(), Some(3));
+    let markdown = String::from_utf8(markdown.stdout).unwrap();
+    assert!(
+        markdown.starts_with("### bench: regression\n"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains("| Metric | Baseline | Current | Change | Threshold | Rank test |"),
+        "{markdown}"
+    );
+    assert!(markdown.contains("| wall (median) | "), "{markdown}");
+    assert!(markdown.contains("**50% exceeded**"), "{markdown}");
+    assert!(markdown.contains("warning: 10% exceeded"), "{markdown}");
+    assert!(markdown.contains("(significant)"), "{markdown}");
+    assert!(markdown.ends_with("Exit code 3: a gated metric worsened beyond its threshold.\n"));
+    let clean = bench(&["compare", &before, &before, "--format", "markdown"]);
+    assert_eq!(clean.status.code(), Some(0));
+    let clean = String::from_utf8(clean.stdout).unwrap();
+    assert!(clean.starts_with("### bench: no regression\n"), "{clean}");
+    assert!(clean.contains("| none |"), "{clean}");
+
     // Live runs get the same rank test against --compare.
     let output = bench(&[
         program.to_str().unwrap(),

@@ -1,6 +1,6 @@
 # bench project handoff
 
-Last updated: **2026-11-28 UTC**. This is the continuity record requested by the user for a new Codex chat.
+Last updated: **2026-11-29 UTC**. This is the continuity record requested by the user for a new Codex chat.
 
 This document combines the available conversation history with the checked-in implementation and guides. It records the sequence and decisions we can establish; it is not a verbatim transcript of every earlier assistant response. Where exact early implementation details are unavailable, they are not invented. Current source and new user instructions take precedence over this snapshot.
 
@@ -8,7 +8,7 @@ This document combines the available conversation history with the checked-in im
 
 - Project: **bench**, formerly **cppbench**, a Linux CLI for benchmarking native executables and Python scripts.
 - Checkout: `/home/ddogflyer/Projects/bench`, its own Git repository (`github.com/SigmaCoder12205/bench`). Until 2026-11-29 it lived at `testing/` inside the `general-coding` (Learning-Repo) repository; its history was split out with `git subtree split`.
-- Current package version: **0.15.0** (history items 16 and 17). Installation was not rerun for 0.14 or 0.15. The engine remains **Rust + C**; Python is a supported workload, not a replacement implementation.
+- Current package version: **0.16.0** (history item 20; not tagged or released yet). 0.15.0 is the latest GitHub release. Installation was not rerun for 0.14 or 0.15. The engine remains **Rust + C**; Python is a supported workload, not a replacement implementation.
 - Main command: `bench ./program` or `bench script.py`. Default report is simple; `--intermediate` and `--advanced` add detail.
 - Installation: `~/.local/bin/bench`; `~/.local/bin/cppbench` is a compatibility symlink to `bench`.
 - Account authority: local **Keycloak + PostgreSQL**, not a Rust password database. Benchmarks do not require login or Docker.
@@ -212,6 +212,18 @@ The user asked to move the project out of `general-coding/testing` into its own 
 - History came from `git subtree split --prefix=testing` on `general-coding` `main` (17 commits). The other `general-coding` branches were already merged into `main`, so none were carried over. Tag `bench-v0.15.0` was recreated on the split commit.
 - The CI and release workflows moved from the parent repository's `.github/` into this one, without `working-directory: testing` or `testing/**` path filters.
 - AUR `url`/`source`, the README install steps, `packaging/README.md`, `AGENTS.md`, `CLAUDE.md` and this file now point at `github.com/SigmaCoder12205/bench`. `bench-git` builds from the repository root.
+
+### 20. Pull-request regression Action in 0.16, 2026-11-29
+
+This is step 2 of the app plan in item 18. The user agreed to do it while AUR registration stays paused.
+
+- `bench compare --format markdown` (`report::render_comparison_markdown`) prints a heading with the verdict from the exit code, then one table per case: metric and statistic, baseline, current, change, hard and advisory threshold results, and rank-test p. Differences and warnings follow as notes, then a line that explains the exit code. Other formats are unchanged.
+- `action.yml` is a composite Action at the repository root. Its inputs are `args`, `build`, `regression`, `warn-regression`, `base`, `allow-mismatch`, `working-directory`, `name`, `comment`, `version` and `github-token`. An empty `version` builds bench from the action source with cargo. A version downloads the musl release archive and checks its sha256. All inputs reach shell steps through `env:`, never by `${{ }}` interpolation inside scripts.
+- `action/pr-check.sh` refuses modified tracked files and fetches a missing base with `--depth=1`. It checks out, builds and benchmarks the base, then the current commit, in the same directory, so the `cwd`/host checks pass. It always returns to the starting commit. A base that cannot be built or measured gives `no-baseline`, a warning and exit 0. Otherwise it exits with the `bench compare` code. The script is copied to `$RUNNER_TEMP` first, because `uses: ./` would run it from the checkout it switches.
+- The comment step finds its own comment by a `<!-- bench-regression-check: NAME -->` marker and updates it. Without write permission (fork pull requests), it only warns.
+- `.github/workflows/bench-pr.yml` dogfoods the Action. It benchmarks a release build of the pull request's bench measuring `/bin/true`, with warning-only thresholds because shared runners are noisy. It has not run on GitHub yet: that needs a pull request after this is pushed.
+- Guide: `docs/ci.md` (installed). Test: `tests/action.rs` runs the script against a scratch Git repository and covers a regression, advisory thresholds, a custom name, the build running twice, no baseline, a failed current build, a dirty tree, and an all-zero base.
+- Not done: tagging `bench-v0.16.0` (the user does this), and bumping `packaging/aur/bench-bin` to 0.16.0 after that release exists.
 
 ## Current command and report contract
 

@@ -1,0 +1,43 @@
+# Benchmarks bench itself on pull requests with this repository's own action (action.yml).
+# The target is a release build of the pull request's bench measuring /bin/true, so launcher and
+# report overhead show up as wall/RSS changes against the base branch.
+name: bench regression check
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "native/**"
+      - "build.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "action.yml"
+      - "action/**"
+      - ".github/workflows/bench-pr.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: bench-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: ./
+        with:
+          name: bench self-benchmark
+          build: cargo build --release --locked
+          args: >-
+            ./target/release/bench --runs 15 --warmup 2 --non-interactive
+            -- /bin/true --runs 20 --warmup 0 --format json --output /dev/null
+          # Shared runners are noisy, so these warn instead of failing the pull request.
+          warn-regression: wall=15 rss=10

@@ -584,6 +584,167 @@ pub(crate) fn render_comparison(report: &Value) -> String {
     out
 }
 
+/// A compared value with its unit, from the metric name and the report it came from.
+fn comparison_value(name: &str, value: f64, report: &Value) -> String {
+    let plain = |v: f64| {
+        let text = format!("{v:.4}");
+        let text = text.trim_end_matches('0').trim_end_matches('.');
+        text.to_string()
+    };
+    if let Some(metric) = name.strip_prefix("validator.") {
+        let unit = report["validation_metrics"][metric]["unit"]
+            .as_str()
+            .unwrap_or("");
+        return format!("{} {unit}", plain(value)).trim_end().to_string();
+    }
+    match name {
+        "wall" | "cpu" => duration(value),
+        "rss" => bytes(value * 1024.0),
+        "heap_peak" | "leaked_bytes" => bytes(value),
+        "throughput" => format!("{value:.2} units/s"),
+        "allocations" => plain(value),
+        _ if crate::profiles::metric(name).is_some() => format!("{} ms", plain(value)),
+        _ => plain(value),
+    }
+}
+
+/// Markdown cell text: pipes and line breaks would end the cell or the table.
+fn markdown_cell(text: &str) -> String {
+    text.replace('|', "\\|").replace(['\n', '\r'], " ")
+}
+
+fn render_comparison_table(out: &mut String, report: &Value, heading: &str) {
+    let comparison = &report["comparison"];
+    let _ = writeln!(
+        out,
+        "{heading}: {}\n",
+        comparison["status"].as_str().unwrap_or("unknown")
+    );
+    let advisory = comparison["advisory"]["changes"].as_array();
+    let changes = comparison["changes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    if !changes.is_empty() {
+        out.push_str("| Metric | Baseline | Current | Change | Threshold | Rank test |\n");
+        out.push_str("| --- | ---: | ---: | ---: | --- | ---: |\n");
+    }
+    for change in &changes {
+        let name = change["metric"].as_str().unwrap_or("");
+        let value = |key: &str| {
+            change[key]
+                .as_f64()
+                .map(|v| comparison_value(name, v, report))
+                .unwrap_or_else(|| "unavailable".into())
+        };
+        let percent = change["change_percent"]
+            .as_f64()
+            .map(|n| format!("{n:+.2}%"))
+            .unwrap_or_else(|| "undefined (zero baseline)".into());
+        let mut gates = Vec::new();
+        if let Some(limit) = change["threshold_percent"].as_f64() {
+            gates.push(if change["regression"] == true {
+                format!("**{limit}% exceeded**")
+            } else {
+                format!("{limit}% ok")
+            });
+        }
+        let warning = advisory
+            .into_iter()
+            .flatten()
+            .find(|c| c["metric"] == name && c["threshold_percent"].is_number());
+        if let Some(warning) = warning {
+            let limit = warning["threshold_percent"].as_f64().unwrap_or(0.);
+            gates.push(if warning["regression"] == true {
+                format!("warning: {limit}% exceeded")
+            } else {
+                format!("warn {limit}% ok")
+            });
+        }
+        let rank = match change["rank_test"]["p_value"].as_f64() {
+            Some(p) if p < 0.05 => format!("p={p:.3} (significant)"),
+            Some(p) => format!("p={p:.3}"),
+            None => String::new(),
+        };
+        let _ = writeln!(
+            out,
+            "| {} ({}) | {} | {} | {percent} | {} | {rank} |",
+            markdown_cell(name),
+            markdown_cell(change["statistic"].as_str().unwrap_or("")),
+            value("baseline"),
+            value("current"),
+            if gates.is_empty() {
+                "none".into()
+            } else {
+                gates.join(", ")
+            },
+        );
+    }
+    let notes: Vec<_> = ["differences", "warnings"]
+        .iter()
+        .flat_map(|key| comparison[*key].as_array().cloned().unwrap_or_default())
+        .chain(
+            comparison["advisory"]["differences"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default(),
+        )
+        .filter_map(|n| n.as_str().map(str::to_string))
+        .collect();
+    if !changes.is_empty() && !notes.is_empty() {
+        out.push('\n');
+    }
+    for note in notes {
+        let _ = writeln!(out, "- Note: {}", markdown_cell(&note));
+    }
+    out.push('\n');
+}
+
+/// `bench compare --format markdown`: a summary for pull requests and CI job pages.
+pub(crate) fn render_comparison_markdown(report: &Value, exit_code: i32) -> String {
+    let verdict = match exit_code {
+        0 => "no regression",
+        1 => "measurement failed",
+        2 => "incompatible comparison",
+        3 => "regression",
+        _ => "interrupted",
+    };
+    let mut out = format!("### bench: {verdict}\n\n");
+    if let Some(cases) = report["cases"].as_array() {
+        let _ = writeln!(
+            out,
+            "Suite comparison: {}\n",
+            report["comparison"]["status"].as_str().unwrap_or("unknown")
+        );
+        for missing in report["comparison"]["missing_current_cases"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let _ = writeln!(
+                out,
+                "- Note: baseline case {} is missing from the current report\n",
+                markdown_cell(missing.as_str().unwrap_or(""))
+            );
+        }
+        for case in cases {
+            let name = markdown_cell(case["name"].as_str().unwrap_or(""));
+            render_comparison_table(&mut out, case, &format!("#### Case `{name}`"));
+        }
+    } else {
+        render_comparison_table(&mut out, report, "Comparison");
+    }
+    let meaning = match exit_code {
+        0 => "no gated metric worsened beyond its threshold",
+        1 => "a measurement or required diagnostic failed",
+        2 => "the reports are not comparable or a gated metric is unavailable",
+        3 => "a gated metric worsened beyond its threshold",
+        _ => "the comparison was interrupted",
+    };
+    let _ = writeln!(out, "Exit code {exit_code}: {meaning}.");
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
